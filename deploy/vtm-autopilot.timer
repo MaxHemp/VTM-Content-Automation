@@ -1,0 +1,9 @@
+[Unit]
+Description=VTM Content-Autopilot täglich 06:00 (Europe/Berlin)
+
+[Timer]
+OnCalendar=*-*-* 06:00
+Persistent=true
+
+[Install]
+WantedBy=timers.target

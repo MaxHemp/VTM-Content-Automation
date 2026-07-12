@@ -1,0 +1,15 @@
+[Unit]
+Description=VTM Content-Autopilot (täglicher Artikel-Draft)
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+User=vtm
+WorkingDirectory=/opt/vtm-autopilot
+EnvironmentFile=/opt/vtm-autopilot/.env
+ExecStart=/opt/vtm-autopilot/venv/bin/python -m vtm_autopilot run
+TimeoutStartSec=1800
+
+[Install]
+WantedBy=multi-user.target
