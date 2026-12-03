@@ -34,6 +34,12 @@ Ein zweiter erfolgreicher Lauf am selben Tag wird übersprungen, außer mit `--f
 - Kanäle und Zielkonfiguration während eines offenen Laufs nicht ändern. Dry-run macht echte Ghost-Lesezugriffe und kostenpflichtige LLM-Aufrufe; für kostenfreie Tests pytest mit Mocks verwenden. Revision kann einen weiteren Gate-Call benötigen. Keine Aktivierung oder Live-Tests ohne Freigabe.
 - Wiederverwendung: state.py und delivery.py als Muster für Briefing/Shortlist nutzen, mit getrennten Zustandsdateien, Scheduler und workflow-spezifischem Ausgabeadapter; Ghost und Backlog sind noch artikelspezifisch.
 
+## Unabhängiger Watchdog (noch nicht aktiviert)
+
+`python -m vtm_autopilot.watchdog --state state.json` liest ausschließlich Statusdaten und gibt JSON sowie Exit-Code 0 (healthy/running) oder 1 (Alarm) aus. Kein Ghost, kein LLM, keine E-Mail. Ein eigener systemd-Timer prüft alle zehn Minuten, unabhängig vom Artikel-Timer. Nach 06:45 Berlin ist der heutige Lauf fällig; zuvor gilt der letzte fällige Tag. Der Artikelprozess speichert vor dem ersten externen Aufruf einen Startmarker. Fehlende Starts, überfällige Starts, gescheiterte Versuche, offene Zustellungen und korrupte/alte unbestätigte Zustände werden erkannt. Für andere Workflows separate Zustandsdateien sowie --scheduled, --weekdays (0=Montag) und --grace-minutes setzen.
+
+Bei Alarm: `journalctl -u vtm-watchdog.service` und `journalctl -u vtm-autopilot.service` prüfen; bei bestätigtem Ghost-Draft und Versandfehler retry-delivery benutzen. Kein automatischer Neustart oder Versand durch den Watchdog. Vor Aktivierung alte Erfolgsmarker abgleichen und die Frist mit dem tatsächlichen Produktionszeitplan abstimmen. Der Watchdog meldet lokal über systemd, nicht direkt an den Geschäftsführer. Für Host-Ausfall und Alarmzustellung an Jürgen ist ein externer Heartbeat/Alarmkanal nötig; erst nach Freigabe verbinden. Beide neuen Units sind Vorlagen, nicht installiert.
+
 ## Feedback-Loop
 
 Redaktionelle Lektionen in `lessons.md` eintragen (eine pro Zeile, außerhalb des Kommentarblocks). Sie werden dem System-Prompt bei jedem Lauf automatisch angehängt.

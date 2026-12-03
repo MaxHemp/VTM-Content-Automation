@@ -2,7 +2,7 @@
 
 import logging
 
-from . import backlog, briefing, ghost, state
+from . import backlog, briefing, ghost, state, watchdog
 
 log = logging.getLogger(__name__)
 
@@ -77,6 +77,7 @@ def resume(journal: dict, *, delivery_only: bool = False) -> int:
         raise briefing.BriefingError("; ".join(failures))
 
     journal["last_success"] = pending["date"]
+    journal["last_completed_at"] = watchdog.stamp()
     del journal["pending"]
     state.save(journal)
     log.info("Run completed: %s", pending["draft"]["edit_url"])

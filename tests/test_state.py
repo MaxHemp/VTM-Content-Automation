@@ -32,3 +32,12 @@ class TestLock:
         state_file.write_text("{kaputt", encoding="utf-8")
         with pytest.raises(state.StateError):
             state.already_ran_today(state_file)
+
+
+def test_parallel_lock_blocks_second_writer(tmp_path, monkeypatch):
+    from vtm_autopilot import config
+    monkeypatch.setattr(config, "STATE_FILE", tmp_path / "state.json")
+    with state.locked():
+        with pytest.raises(state.StateError, match="Another editorial"):
+            with state.locked():
+                pass

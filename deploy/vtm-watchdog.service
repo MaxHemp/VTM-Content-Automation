@@ -1,0 +1,13 @@
+[Unit]
+Description=VTM editorial watchdog (offline, read-only)
+
+[Service]
+Type=oneshot
+User=vtm
+WorkingDirectory=/opt/vtm-autopilot
+ExecStart=/opt/vtm-autopilot/venv/bin/python -m vtm_autopilot.watchdog --state /opt/vtm-autopilot/state.json
+TimeoutStartSec=30
+NoNewPrivileges=true
+PrivateNetwork=true
+ProtectSystem=strict
+ProtectHome=true

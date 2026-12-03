@@ -35,3 +35,16 @@ VALID_PACKAGE_JSON = """{
   "verworfene_kandidaten": [{"thema": "InsurTech-Funding", "begruendung": "Zu dünn.", "score": 7, "quelle_url": "https://example.com/f"}],
   "review_notizen": "Lead geschärft, Haltung konkretisiert."
 }"""
+
+
+@pytest.fixture(autouse=True)
+def block_live_network(monkeypatch):
+    """No test may connect to an external API, mail server or webhook."""
+    import socket
+
+    def blocked(*args, **kwargs):
+        pytest.fail("Live network forbidden in tests")
+
+    monkeypatch.setattr(socket.socket, "connect", blocked)
+    monkeypatch.setattr(socket.socket, "connect_ex", blocked)
+    monkeypatch.setattr(socket, "getaddrinfo", blocked)

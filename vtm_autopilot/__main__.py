@@ -5,7 +5,7 @@ import logging
 import sys
 from logging.handlers import RotatingFileHandler
 
-from . import backlog, briefing, config, delivery, editor_gate, generator, ghost, parser, state
+from . import backlog, briefing, config, delivery, editor_gate, generator, ghost, parser, state, watchdog
 
 log = logging.getLogger("vtm_autopilot")
 
@@ -52,11 +52,11 @@ def run(dry_run: bool = False, force: bool = False) -> int:
         journal = state.read()
         if "pending" in journal:
             # Even --force cannot bypass an unfinished run.
-            return delivery.resume(journal)
+            return tracked(journal, lambda: delivery.resume(journal))
         if not force and journal.get("last_success") == state._today_iso():
             log.info("Heute bereits erfolgreich gelaufen")
             return 0
-        return generate_run(journal=journal)
+        return tracked(journal, lambda: generate_run(journal=journal))
 
 
 def retry_delivery() -> int:
@@ -65,7 +65,27 @@ def retry_delivery() -> int:
         if "pending" not in journal:
             log.info("Kein ausstehender Versand")
             return 0
-        return delivery.resume(journal, delivery_only=True)
+        return tracked(journal, lambda: delivery.resume(journal, delivery_only=True))
+
+
+def tracked(journal, operation):
+    # Write a start marker before the first external call; a hard kill leaves
+    # status=running for the independent watchdog to detect.
+    journal["attempt"] = {"started_at": watchdog.stamp(), "status": "running"}
+    state.save(journal)
+    try:
+        result = operation()
+    except Exception:
+        # Reload last durable checkpoint rather than overwriting it with a
+        # possibly uncommitted in-memory side effect.
+        latest = state.read()
+        latest["attempt"]["status"] = "failed"
+        state.save(latest)
+        raise
+    latest = state.read()
+    latest["attempt"]["status"] = "finished"
+    state.save(latest)
+    return result
 
 
 def generate_run(dry_run: bool = False, journal: dict | None = None) -> int:
