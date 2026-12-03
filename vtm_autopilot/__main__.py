@@ -5,7 +5,7 @@ import logging
 import sys
 from logging.handlers import RotatingFileHandler
 
-from . import backlog, briefing, config, editor_gate, generator, ghost, parser, state
+from . import backlog, briefing, config, delivery, editor_gate, generator, ghost, parser, state
 
 log = logging.getLogger("vtm_autopilot")
 
@@ -46,10 +46,29 @@ def print_package(package: dict, gate_result: dict, revised: bool) -> None:
 
 
 def run(dry_run: bool = False, force: bool = False) -> int:
-    if not dry_run and not force and state.already_ran_today():
-        log.info("Heute bereits erfolgreich gelaufen — überspringe (mit --force erzwingen)")
-        return 0
+    if dry_run:
+        return generate_run(dry_run=True)
+    with state.locked():
+        journal = state.read()
+        if "pending" in journal:
+            # Even --force cannot bypass an unfinished run.
+            return delivery.resume(journal)
+        if not force and journal.get("last_success") == state._today_iso():
+            log.info("Heute bereits erfolgreich gelaufen")
+            return 0
+        return generate_run(journal=journal)
 
+
+def retry_delivery() -> int:
+    with state.locked():
+        journal = state.read()
+        if "pending" not in journal:
+            log.info("Kein ausstehender Versand")
+            return 0
+        return delivery.resume(journal, delivery_only=True)
+
+
+def generate_run(dry_run: bool = False, journal: dict | None = None) -> int:
     # 1. Kontext laden
     posts = ghost.get_recent_posts(limit=30)
     log.info("%d bestehende Artikel geladen", len(posts))
@@ -72,41 +91,39 @@ def run(dry_run: bool = False, force: bool = False) -> int:
         )
         package = parser.parse_response(revision.content)
         revised = True
-        log.info("Artikel nach Revision übernommen: %s", package["title"])
+        log.info("Artikel revidiert: %s", package["title"])
+        gate_result = editor_gate.review(package["title"], package["excerpt"], package["html"])
+
+    if gate_result.get("verdict") != "APPROVED" or gate_result.get("parse_error"):
+        raise editor_gate.GateError("Artikel hat keine gültige redaktionelle Freigabe")
 
     if dry_run:
         print_package(package, gate_result, revised)
         return 0
 
-    # 4. Ghost-Draft
-    draft = ghost.create_draft(
-        package["title"], package["html"], package["excerpt"], package["tags"]
-    )
-
-    # 5. Backlog + State
-    backlog.update(package.get("verworfene_kandidaten") or [], package["title"])
-    state.mark_success()
-
-    # 6. Briefing
-    briefing.send_briefing(package, gate_result, revised, draft)
-    log.info("Lauf erfolgreich abgeschlossen: %s", draft["edit_url"])
-    return 0
+    if journal is None:
+        raise state.StateError("Missing run journal")
+    delivery.prepare(journal, package, gate_result, revised)
+    return delivery.resume(journal)
 
 
 def main(argv: list[str] | None = None) -> int:
     argparser = argparse.ArgumentParser(prog="vtm_autopilot", description="VTM Content-Autopilot")
     sub = argparser.add_subparsers(dest="command", required=True)
     run_parser = sub.add_parser("run", help="Täglichen Artikel-Lauf ausführen")
-    run_parser.add_argument("--dry-run", action="store_true", help="Nicht schreiben/versenden")
+    run_parser.add_argument("--dry-run", action="store_true", help="Keine Schreib-/Versandaktionen; echte, ggf. kostenpflichtige API-Aufrufe")
     run_parser.add_argument("--force", action="store_true", help="Tageslock ignorieren")
+    sub.add_parser("retry-delivery", help="Ausstehenden Versand ohne neue Ghost-Entwürfe wiederholen")
     args = argparser.parse_args(argv)
 
     setup_logging()
     try:
+        if args.command == "retry-delivery":
+            return retry_delivery()
         return run(dry_run=args.dry_run, force=args.force)
     except Exception as exc:  # noqa: BLE001 — jeder Fehler: Benachrichtigung + Exit ≠ 0
         log.exception("Lauf fehlgeschlagen")
-        if not args.dry_run:
+        if args.command == "run" and not args.dry_run:
             briefing.send_error(exc)
         return 1
 

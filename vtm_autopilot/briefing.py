@@ -71,17 +71,37 @@ def _send_email(subject: str, text: str) -> None:
         server.starttls()
         if config.SMTP_USER:
             server.login(config.SMTP_USER, config.SMTP_PASS)
-        server.sendmail(config.BRIEFING_FROM, [config.BRIEFING_TO], msg.as_string())
+        refused = server.sendmail(config.BRIEFING_FROM, [config.BRIEFING_TO], msg.as_string())
+        if refused:
+            raise BriefingError("SMTP recipient refused")
     log.info("Briefing-Mail an %s versendet", config.BRIEFING_TO)
 
 
 def _send_webhook(subject: str, text: str) -> None:
     resp = requests.post(
-        config.MAXBOT_WEBHOOK_URL, json={"subject": subject, "text": text}, timeout=30
+        config.MAXBOT_WEBHOOK_URL, json={"subject": subject, "text": text}, timeout=30, allow_redirects=False
     )
-    if resp.status_code >= 400:
+    if not 200 <= resp.status_code < 300:
         raise BriefingError(f"Webhook antwortete {resp.status_code}: {resp.text[:200]}")
     log.info("Briefing-Webhook versendet (%d)", resp.status_code)
+
+
+def configured_channels() -> tuple[str, ...]:
+    channel = config.BRIEFING_CHANNEL.lower()
+    if channel == "both":
+        return ("email", "webhook")
+    if channel in ("email", "webhook"):
+        return (channel,)
+    raise BriefingError("Unbekannter BRIEFING_CHANNEL")
+
+
+def send_channel(channel: str, subject: str, text: str) -> None:
+    if channel == "email":
+        _send_email(subject, text)
+    elif channel == "webhook":
+        _send_webhook(subject, text)
+    else:
+        raise BriefingError(f"Unbekannter Versandkanal: {channel}")
 
 
 def send(subject: str, text: str) -> None:

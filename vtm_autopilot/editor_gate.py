@@ -1,11 +1,11 @@
 """Chefredakteur-Gate: zweiter API-Call mit frischem Kontext, ohne Web-Tool."""
 
+import json
 import logging
 
 import anthropic
 
 from . import config
-from .parser import ParserError, extract_json
 
 log = logging.getLogger(__name__)
 
@@ -16,22 +16,44 @@ def build_gate_input(title: str, excerpt: str, html: str) -> str:
     return f"TITEL: {title}\n\nEXCERPT: {excerpt}\n\nARTIKEL (HTML):\n{html}"
 
 
+class GateError(RuntimeError):
+    """No valid editorial decision; processing must stop."""
+
+
 def parse_verdict(raw: str) -> dict:
-    """Robustes Parsing der Gate-Antwort. Bei kaputtem JSON: APPROVED mit Log-Warnung,
-    damit ein defektes Gate den Lauf nie blockiert."""
+    """Fail closed on malformed, incomplete or contradictory decisions."""
+    if not isinstance(raw, str):
+        raise GateError("Gate response is not text")
+    value = raw.strip()
+    if value.startswith("```"):
+        lines = value.splitlines()
+        if lines[0].lower() not in ("```", "```json") or lines[-1] != "```":
+            raise GateError("Invalid gate response fence")
+        value = "\n".join(lines[1:-1])
     try:
-        data = extract_json(raw)
-    except ParserError:
-        log.warning("Gate-Antwort nicht parsebar, werte als APPROVED: %s", raw[:200])
-        return {"verdict": "APPROVED", "hinweise": [], "parse_error": True}
-    verdict = str(data.get("verdict", "")).strip().upper()
+        def unique_object(pairs):
+            obj = {}
+            for key, item in pairs:
+                if key in obj:
+                    raise ValueError("Duplicate JSON key")
+                obj[key] = item
+            return obj
+        data = json.loads(value, object_pairs_hook=unique_object)
+    except ValueError as exc:
+        raise GateError("Invalid gate JSON") from exc
+    if not isinstance(data, dict) or not isinstance(data.get("verdict"), str):
+        raise GateError("Missing or invalid gate verdict")
+    verdict = data["verdict"].strip().upper()
+    hints = data.get("hinweise")
     if verdict not in ("APPROVED", "REJECTED"):
-        log.warning("Unbekanntes Gate-Verdict %r, werte als APPROVED", verdict)
-        return {"verdict": "APPROVED", "hinweise": [], "parse_error": True}
-    hinweise = data.get("hinweise") or []
-    if not isinstance(hinweise, list):
-        hinweise = [str(hinweise)]
-    return {"verdict": verdict, "hinweise": [str(h) for h in hinweise[:3]]}
+        raise GateError("Unknown gate verdict")
+    if not isinstance(hints, list) or len(hints) > 3 or any(
+        not isinstance(h, str) or not h.strip() for h in hints
+    ):
+        raise GateError("Invalid gate hints")
+    if (verdict == "APPROVED" and hints) or (verdict == "REJECTED" and not hints):
+        raise GateError("Contradictory or incomplete gate decision")
+    return {"verdict": verdict, "hinweise": [h.strip() for h in hints]}
 
 
 def review(title: str, excerpt: str, html: str) -> dict:
@@ -45,6 +67,8 @@ def review(title: str, excerpt: str, html: str) -> dict:
         system=system_prompt,
         messages=[{"role": "user", "content": build_gate_input(title, excerpt, html)}],
     )
+    if getattr(response, "stop_reason", None) != "end_turn":
+        raise GateError("Gate response incomplete or refused")
     raw = "".join(
         getattr(block, "text", "") for block in response.content
         if getattr(block, "type", None) == "text"

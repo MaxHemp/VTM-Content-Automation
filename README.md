@@ -8,7 +8,7 @@ Erzeugt täglich autonom einen Fachartikel für das VersicherungsTech Magazin (G
 2. Themen-Backlog laden (`backlog.json`, verworfene Kandidaten der letzten 14 Tage)
 3. Ein agentischer Call an die Anthropic Messages API mit Web Search: breiter Scan → Priorisierung → Deep Dive → Artikel + Paket → Selbst-Review → JSON
 4. JSON extrahieren und validieren
-5. Chefredakteur-Gate (zweiter Call, frischer Kontext): APPROVED oder REJECTED mit max. 3 Hinweisen. Bei REJECTED genau eine Korrekturschleife, danach geht es in jedem Fall weiter
+5. Chefredakteur-Gate (zweiter Call, frischer Kontext): APPROVED oder REJECTED mit max. 3 Hinweisen. Bei REJECTED genau eine Korrekturschleife, danach erneute Gate-Prüfung; nur gültiges APPROVED erlaubt einen Draft
 6. Ghost-Draft anlegen
 7. Backlog aktualisieren
 8. Morgen-Briefing per Mail und/oder Webhook (LinkedIn-Post, Newsletter-Absatz, Quellen, Gate-Ergebnis, Edit-URL)
@@ -19,10 +19,20 @@ Erzeugt täglich autonom einen Fachartikel für das VersicherungsTech Magazin (G
 ```bash
 python -m vtm_autopilot run              # voller Lauf
 python -m vtm_autopilot run --dry-run    # alles echt, aber ohne Ghost/Backlog/State/Versand; Paket auf stdout
-python -m vtm_autopilot run --force      # Tageslock ignorieren
+python -m vtm_autopilot run --force      # Tageslock ignorieren (kein offener Lauf darf übersprungen werden)
+python -m vtm_autopilot retry-delivery   # ausstehenden Versand ohne LLM oder Ghost-POST wiederholen
 ```
 
-Ein zweiter Lauf am selben Tag wird übersprungen (Tageslock in `state.json`), außer mit `--force`.
+Ein zweiter erfolgreicher Lauf am selben Tag wird übersprungen, außer mit `--force`. Offene Läufe werden vor jeder neuen Generierung fortgesetzt; auch `--force` umgeht dies nicht.
+
+## Wiederanlauf und Betriebsgrenzen
+
+- `state.json` speichert das genehmigte Paket, Ghost-ID, Backlog-Status und Versandstatus je Kanal atomar. Erst nach allen Kanälen wird der ursprüngliche Lauftag als erfolgreich markiert. Datei und Lock auf dauerhaftem, lokalem Linux-Dateisystem halten, nicht ins Repository übernehmen oder bei Deployment löschen. Ein Host pro Workflow; für mehrere Hosts wird eine verteilte Sperre benötigt.
+- Bei Versandfehler: `python -m vtm_autopilot retry-delivery`. Erfolgreich gespeicherte Kanäle bleiben übersprungen. Ein ausstehendes Backlog-Update wird bei Bedarf nachgeholt. Kein Ghost-POST oder LLM-Aufruf im Retry. SMTP/HTTP-Erfolg bestätigt Annahme durch den Transport, nicht Inbox-Zustellung; Timeout nach Annahme kann bei Wiederholung eine doppelte Benachrichtigung ergeben.
+- Bei Ghost-Timeout oder Crash nach POST-Intent ohne gespeicherte ID: kein automatischer erneuter POST. Operator muss Ghost prüfen. Nach eindeutiger Identifikation und gesichertem Backup bei gestopptem Prozess `pending.draft` mit bestätigter ID und Edit-URL ergänzen. Nur bei sicher nachgewiesenem Nichtanlegen `pending.draft_started` auf false setzen; danach normaler run. Bei Versandstatus sending erst tatsächlichen Versand prüfen, dann manuell auf sent oder failed setzen. Niemals den Zustand blind löschen.
+- Alte state.json mit last_success bleibt lesbar, beweist jedoch wegen des früheren Fehlers keine Zustellung. Vor Migration ggf. alte Entwürfe und Versandstatus abgleichen. Ungültige Zustandsdateien blockieren neue Läufe.
+- Kanäle und Zielkonfiguration während eines offenen Laufs nicht ändern. Dry-run macht echte Ghost-Lesezugriffe und kostenpflichtige LLM-Aufrufe; für kostenfreie Tests pytest mit Mocks verwenden. Revision kann einen weiteren Gate-Call benötigen. Keine Aktivierung oder Live-Tests ohne Freigabe.
+- Wiederverwendung: state.py und delivery.py als Muster für Briefing/Shortlist nutzen, mit getrennten Zustandsdateien, Scheduler und workflow-spezifischem Ausgabeadapter; Ghost und Backlog sind noch artikelspezifisch.
 
 ## Feedback-Loop
 

@@ -30,4 +30,5 @@ class TestLock:
 
     def test_broken_state_file(self, state_file):
         state_file.write_text("{kaputt", encoding="utf-8")
-        assert state.already_ran_today(state_file) is False
+        with pytest.raises(state.StateError):
+            state.already_ran_today(state_file)
