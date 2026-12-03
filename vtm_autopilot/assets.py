@@ -6,9 +6,9 @@ import json
 from pathlib import Path
 from PIL import Image, ImageStat
 
-from . import config
+from . import config, visual_lock
 
-STYLE = "vtm-editorial-v1"
+STYLE = "vtm-editorial-v2"
 ROLES = ("cover", "linkedin", "newsletter")
 MAX_BYTES = 8_000_000
 
@@ -22,7 +22,7 @@ def package_id(package):
     return hashlib.sha256(raw.encode("utf-8")).hexdigest()
 
 
-def validate(package, root=None):
+def validate(package, root=None, master_root=None):
     """Return checked bytes and metadata, not URLs supplied by a model."""
     key = package_id(package)
     directory = (root or config.ASSET_DIR) / key
@@ -50,13 +50,17 @@ def validate(package, root=None):
             with Image.open(io.BytesIO(raw)) as im:
                 fmt = im.format
                 w, h = im.size
-                if fmt not in ("PNG", "JPEG", "WEBP") or (w, h) != (1600, 900) or getattr(im, "is_animated", False):
-                    raise AssetError("Expected static 1600x900 PNG/JPEG/WebP")
+                if fmt != "PNG" or w < 1200 or h < 600 or getattr(im, "is_animated", False):
+                    raise AssetError("Expected static lossless PNG, at least 1200x600")
                 im.verify()
             with Image.open(io.BytesIO(raw)) as im:
                 im.load()
                 if max(ImageStat.Stat(im.convert("RGB")).stddev) < 3:
                     raise AssetError("Blank image")
+            try:
+                visual_lock.verify(raw, item, role, master_root or config.VISUAL_MASTER_DIR)
+            except visual_lock.VisualLockError as exc:
+                raise AssetError(str(exc)) from exc
             for field in ("alt", "caption", "rights"):
                 if not isinstance(item[field], str) or not item[field].strip():
                     raise AssetError(f"Missing {field}")

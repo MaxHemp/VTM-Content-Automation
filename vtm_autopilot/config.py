@@ -59,3 +59,6 @@ BACKLOG_MAX_AGE_DAYS = 14
 BACKLOG_MAX_ENTRIES = 15
 
 ASSET_DIR = Path(os.getenv("VTM_ASSET_DIR", str(BASE_DIR / "asset-staging")))
+
+# Separate trusted design registry; never written by the article/asset generator.
+VISUAL_MASTER_DIR = Path(os.getenv("VTM_VISUAL_MASTER_DIR", str(BASE_DIR / "visual-masters")))

@@ -8,3 +8,4 @@ venv/
 state.lock
 .vtm-state-*
 asset-staging/
+visual-masters/
