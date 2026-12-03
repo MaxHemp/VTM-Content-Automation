@@ -2,6 +2,7 @@
 
 import logging
 import time
+from urllib.parse import urlparse
 
 import jwt
 import requests
@@ -52,8 +53,30 @@ def get_recent_posts(limit: int = 30) -> list[dict]:
     return [{"title": p.get("title", ""), "url": p.get("url", "")} for p in posts]
 
 
-def create_draft(title: str, html: str, excerpt: str, tags: list[str]) -> dict:
+def image_url(value):
+    return isinstance(value, str) and urlparse(value).scheme == "https" and bool(urlparse(value).hostname)
+
+
+def upload_image(asset: dict) -> str:
+    url = f"{config.GHOST_API_URL}/ghost/api/admin/images/upload/"
+    resp = requests.post(url, headers=_headers(), files={"file": (asset["name"], asset["bytes"], asset["mime"])},
+                         data={"purpose": "image", "ref": asset["sha256"]}, timeout=60, allow_redirects=False)
+    if resp.status_code not in (200, 201):
+        raise GhostError("Ghost image upload failed")
+    try:
+        value = resp.json()["images"][0]["url"]
+    except (KeyError, IndexError, TypeError, ValueError) as exc:
+        raise GhostError("Invalid image upload response") from exc
+    if not image_url(value):
+        raise GhostError("Missing confirmed HTTPS image URL")
+    return value
+
+
+def create_draft(title: str, html: str, excerpt: str, tags: list[str], *,
+                 feature_image: str, feature_image_alt: str, feature_image_caption: str) -> dict:
     """Legt einen Draft an. Rückgabe: {"id": ..., "edit_url": ...}."""
+    if not image_url(feature_image) or not feature_image_alt.strip() or not feature_image_caption.strip():
+        raise GhostError("A confirmed cover with alt text and caption is required")
     url = f"{config.GHOST_API_URL}/ghost/api/admin/posts/?source=html"
     body = {
         "posts": [
@@ -61,6 +84,9 @@ def create_draft(title: str, html: str, excerpt: str, tags: list[str]) -> dict:
                 "title": title,
                 "html": html,
                 "status": "draft",
+                "feature_image": feature_image,
+                "feature_image_alt": feature_image_alt,
+                "feature_image_caption": feature_image_caption,
                 "custom_excerpt": excerpt,
                 "tags": [{"name": t} for t in tags],
             }
@@ -71,7 +97,10 @@ def create_draft(title: str, html: str, excerpt: str, tags: list[str]) -> dict:
         raise GhostError(f"Ghost POST draft fehlgeschlagen ({resp.status_code}): {resp.text[:300]}")
     data = resp.json()
     try:
-        post_id = data["posts"][0]["id"]
+        post = data["posts"][0]
+        post_id = post["id"]
+        if post.get("status") != "draft" or post.get("feature_image") != feature_image:
+            raise GhostError("Draft or cover not confirmed by Ghost")
     except (KeyError, IndexError) as exc:
         raise GhostError(f"Unerwartete Ghost-Antwort: {str(data)[:300]}") from exc
     edit_url = f"{config.GHOST_API_URL}/ghost/#/editor/post/{post_id}"

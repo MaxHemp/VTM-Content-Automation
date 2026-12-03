@@ -9,7 +9,7 @@ Erzeugt täglich autonom einen Fachartikel für das VersicherungsTech Magazin (G
 3. Ein agentischer Call an die Anthropic Messages API mit Web Search: breiter Scan → Priorisierung → Deep Dive → Artikel + Paket → Selbst-Review → JSON
 4. JSON extrahieren und validieren
 5. Chefredakteur-Gate (zweiter Call, frischer Kontext): APPROVED oder REJECTED mit max. 3 Hinweisen. Bei REJECTED genau eine Korrekturschleife, danach erneute Gate-Prüfung; nur gültiges APPROVED erlaubt einen Draft
-6. Ghost-Draft anlegen
+6. Asset-Gate: freigegebene Titelbild-/LinkedIn-/Newsletter-Assets prüfen und Ghost-Upload bestätigen; erst dann Ghost-Draft mit Feature Image anlegen
 7. Backlog aktualisieren
 8. Morgen-Briefing per Mail und/oder Webhook (LinkedIn-Post, Newsletter-Absatz, Quellen, Gate-Ergebnis, Edit-URL)
 9. Bei jedem Fehler: Fehler-Benachrichtigung, Exit-Code ≠ 0
@@ -39,6 +39,10 @@ Ein zweiter erfolgreicher Lauf am selben Tag wird übersprungen, außer mit `--f
 `python -m vtm_autopilot.watchdog --state state.json` liest ausschließlich Statusdaten und gibt JSON sowie Exit-Code 0 (healthy/running) oder 1 (Alarm) aus. Kein Ghost, kein LLM, keine E-Mail. Ein eigener systemd-Timer prüft alle zehn Minuten, unabhängig vom Artikel-Timer. Nach 06:45 Berlin ist der heutige Lauf fällig; zuvor gilt der letzte fällige Tag. Der Artikelprozess speichert vor dem ersten externen Aufruf einen Startmarker. Fehlende Starts, überfällige Starts, gescheiterte Versuche, offene Zustellungen und korrupte/alte unbestätigte Zustände werden erkannt. Für andere Workflows separate Zustandsdateien sowie --scheduled, --weekdays (0=Montag) und --grace-minutes setzen.
 
 Bei Alarm: `journalctl -u vtm-watchdog.service` und `journalctl -u vtm-autopilot.service` prüfen; bei bestätigtem Ghost-Draft und Versandfehler retry-delivery benutzen. Kein automatischer Neustart oder Versand durch den Watchdog. Vor Aktivierung alte Erfolgsmarker abgleichen und die Frist mit dem tatsächlichen Produktionszeitplan abstimmen. Der Watchdog meldet lokal über systemd, nicht direkt an den Geschäftsführer. Für Host-Ausfall und Alarmzustellung an Jürgen ist ein externer Heartbeat/Alarmkanal nötig; erst nach Freigabe verbinden. Beide neuen Units sind Vorlagen, nicht installiert.
+
+## Visual System und Asset-Gate
+
+Siehe [Editorial Asset Contract](docs/editorial-assets.md). Ohne lokal geprüfte und freigegebene Assets bleibt das Artikelpaket im Checkpoint; kein Ghost-Entwurf und kein Erfolgsstatus. Die automatische Bildproduktion, visuelle Zertifizierung und Freigabe der endgültigen Vorlage stehen noch aus; bis dahin ist ein vertrauenswürdiger Asset-Produzent/Reviewer erforderlich. Nicht aktivieren ohne Freigabe.
 
 ## Feedback-Loop
 

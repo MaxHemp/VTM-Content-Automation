@@ -2,7 +2,7 @@
 
 import logging
 
-from . import backlog, briefing, ghost, state, watchdog
+from . import assets, backlog, briefing, ghost, state, watchdog
 
 log = logging.getLogger(__name__)
 
@@ -16,6 +16,8 @@ def prepare(journal: dict, package: dict, gate_result: dict, revised: bool) -> N
         "revised": revised,
         "draft": None,
         "draft_started": False,
+        "asset_uploads": {},
+        "asset_roles": {},
         "backlog_done": False,
         "channels": {channel: "pending" for channel in channels},
     }
@@ -31,18 +33,40 @@ def resume(journal: dict, *, delivery_only: bool = False) -> int:
                 "No confirmed Ghost draft. Reconcile Ghost and state manually; "
                 "no second POST will be attempted."
             )
+        checked = assets.validate(package)
+        uploads = pending.setdefault("asset_uploads", {})
+        roles = pending.setdefault("asset_roles", {})
+        for role, asset in checked.items():
+            sha = asset["sha256"]
+            entry = uploads.get(sha)
+            if entry is not None and not ghost.image_url(entry.get("url")):
+                raise assets.AssetError("Uncertain Ghost image upload; reconcile before retry")
+            if entry is None:
+                uploads[sha] = {"url": None}
+                state.save(journal)
+                uploads[sha]["url"] = ghost.upload_image(asset)
+                state.save(journal)
+            roles[role] = {"url": uploads[sha]["url"], "sha256": sha,
+                           "alt": asset["alt"], "caption": asset["caption"]}
+        state.save(journal)
+        cover = roles["cover"]
         # Persist intent BEFORE the external side effect. A lost response or crash
         # leaves an uncertain intent rather than allowing a duplicate draft.
         pending["draft_started"] = True
         state.save(journal)
         draft = ghost.create_draft(
-            package["title"], package["html"], package["excerpt"], package["tags"]
+            package["title"], package["html"], package["excerpt"], package["tags"],
+            feature_image=cover["url"], feature_image_alt=cover["alt"],
+            feature_image_caption=cover["caption"]
         )
         if not isinstance(draft, dict) or not draft.get("id") or not draft.get("edit_url"):
             raise state.StateError("Ghost returned no confirmed draft identity")
         pending["draft"] = draft
         state.save(journal)
 
+    roles = pending.get("asset_roles", {})
+    if set(roles) != set(assets.ROLES) or any(not ghost.image_url(x.get("url")) for x in roles.values()):
+        raise assets.AssetError("Existing draft has no verified asset record; reconcile manually")
     if not pending["backlog_done"]:
         backlog.update(package.get("verworfene_kandidaten") or [], package["title"])
         pending["backlog_done"] = True
@@ -50,7 +74,7 @@ def resume(journal: dict, *, delivery_only: bool = False) -> int:
 
     subject = f"VTM Draft: {package['title']}"
     message = briefing.build_briefing_text(
-        package, pending["gate"], pending["revised"], pending["draft"]
+        package, pending["gate"], pending["revised"], {**pending["draft"], "assets": roles}
     )
     failures = []
     for channel, status in pending["channels"].items():

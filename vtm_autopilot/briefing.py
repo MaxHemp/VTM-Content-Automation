@@ -31,6 +31,7 @@ def build_briefing_text(package: dict, gate_result: dict, revised: bool, draft: 
 
     excerpt = package.get("excerpt", "")
     edit_url = draft["edit_url"] if draft else "(kein Draft angelegt — Dry-Run)"
+    asset_lines = "\n".join(f"  - {role}: {item['url']}" for role, item in (draft or {}).get("assets", {}).items()) or "(noch nicht geprüft)"
     backlog_count = len(package.get("verworfene_kandidaten") or [])
 
     parts = [
@@ -56,6 +57,7 @@ def build_briefing_text(package: dict, gate_result: dict, revised: bool, draft: 
         f"NEUE BACKLOG-KANDIDATEN: {backlog_count}",
         "",
         f"GHOST-EDIT-URL: {edit_url}",
+        f"ASSETS:\n{asset_lines}",
         "",
         "Der Artikel liegt als DRAFT in Ghost und wartet auf Freigabe.",
     ]

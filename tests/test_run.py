@@ -23,7 +23,10 @@ def orchestrator_mocks(tmp_path, monkeypatch):
     monkeypatch.setattr(config, "STATE_FILE", tmp_path / "state.json")
     monkeypatch.setattr(config, "BRIEFING_CHANNEL", "email")
     mocks = {}
+    cover = {"name": "cover.png", "bytes": b"test", "sha256": "abc", "alt": "Motiv", "caption": "KI-generiert", "mime": "image/png"}
     with (
+        patch("vtm_autopilot.assets.validate", return_value={r: cover for r in ("cover", "linkedin", "newsletter")}) as mocks["assets"],
+        patch("vtm_autopilot.ghost.upload_image", return_value="https://vtm.example/cover.png") as mocks["upload"],
         patch("vtm_autopilot.ghost.get_recent_posts", return_value=[]) as mocks["posts"],
         patch("vtm_autopilot.ghost.create_draft",
               return_value={"id": "x1", "edit_url": "https://vtm/edit/x1"}) as mocks["draft"],
@@ -184,3 +187,32 @@ def test_retry_without_pending_is_noop(orchestrator_mocks):
     assert cli.retry_delivery() == 0
     for name in ("posts", "draft", "generate", "gate", "briefing"):
         orchestrator_mocks[name].assert_not_called()
+
+
+def test_missing_assets_blocks_draft_and_preserves_package(orchestrator_mocks):
+    from vtm_autopilot.assets import AssetError
+    m = orchestrator_mocks
+    m["assets"].side_effect = AssetError("missing")
+    with pytest.raises(AssetError):
+        cli.run()
+    m["draft"].assert_not_called()
+    m["upload"].assert_not_called()
+    m["briefing"].assert_not_called()
+    m["assets"].side_effect = None
+    assert cli.run() == 0
+    m["generate"].assert_called_once()
+    m["upload"].assert_called_once()
+    assert m["draft"].call_args.kwargs["feature_image"] == "https://vtm.example/cover.png"
+
+
+def test_uncertain_upload_never_reposts(orchestrator_mocks):
+    from vtm_autopilot.assets import AssetError
+    m = orchestrator_mocks
+    m["upload"].side_effect = TimeoutError("lost response")
+    with pytest.raises(TimeoutError):
+        cli.run()
+    with pytest.raises(AssetError, match="Uncertain"):
+        cli.run(force=True)
+    m["upload"].assert_called_once()
+    m["draft"].assert_not_called()
+    m["generate"].assert_called_once()

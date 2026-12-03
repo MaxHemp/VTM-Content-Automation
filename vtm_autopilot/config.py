@@ -57,3 +57,5 @@ LOG_FILE = LOG_DIR / "autopilot.log"
 # Backlog-Regeln
 BACKLOG_MAX_AGE_DAYS = 14
 BACKLOG_MAX_ENTRIES = 15
+
+ASSET_DIR = Path(os.getenv("VTM_ASSET_DIR", str(BASE_DIR / "asset-staging")))

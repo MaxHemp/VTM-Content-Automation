@@ -74,9 +74,9 @@ class TestGetRecentPosts:
 class TestCreateDraft:
     def test_body_and_edit_url(self, ghost_env):
         mock_resp = MagicMock(status_code=201)
-        mock_resp.json.return_value = {"posts": [{"id": "abc123"}]}
+        mock_resp.json.return_value = {"posts": [{"id": "abc123", "status": "draft", "feature_image": "https://vtm.example/cover.png"}]}
         with patch("vtm_autopilot.ghost.requests.post", return_value=mock_resp) as mock_post:
-            result = ghost.create_draft("Titel", "<p>x</p>", "Excerpt", ["Tag1", "Tag2"])
+            result = ghost.create_draft("Titel", "<p>x</p>", "Excerpt", ["Tag1", "Tag2"], feature_image="https://vtm.example/cover.png", feature_image_alt="Motiv", feature_image_caption="KI-generiert")
 
         assert result == {
             "id": "abc123",
@@ -87,6 +87,7 @@ class TestCreateDraft:
         body = mock_post.call_args.kwargs["json"]
         post = body["posts"][0]
         assert post["status"] == "draft"
+        assert post["feature_image"] == "https://vtm.example/cover.png"
         assert post["custom_excerpt"] == "Excerpt"
         assert post["tags"] == [{"name": "Tag1"}, {"name": "Tag2"}]
 
@@ -94,4 +95,23 @@ class TestCreateDraft:
         mock_resp = MagicMock(status_code=422, text="validation error")
         with patch("vtm_autopilot.ghost.requests.post", return_value=mock_resp):
             with pytest.raises(ghost.GhostError):
-                ghost.create_draft("T", "<p></p>", "E", [])
+                ghost.create_draft("T", "<p></p>", "E", [], feature_image="https://vtm.example/cover.png", feature_image_alt="Motiv", feature_image_caption="KI-generiert")
+
+
+def test_missing_cover_blocks_post(ghost_env):
+    with patch("vtm_autopilot.ghost.requests.post") as post:
+        with pytest.raises(ghost.GhostError):
+            ghost.create_draft("T", "<p>x</p>", "E", [], feature_image="", feature_image_alt="A", feature_image_caption="C")
+        post.assert_not_called()
+
+
+def test_upload_requires_confirmed_url(ghost_env):
+    response = MagicMock(status_code=201)
+    response.json.return_value = {"images": [{"url": "https://vtm.example/cover.png"}]}
+    with patch("vtm_autopilot.ghost.requests.post", return_value=response) as post:
+        assert ghost.upload_image({"name": "cover.png", "bytes": b"test", "mime": "image/png", "sha256": "x"}) == "https://vtm.example/cover.png"
+        assert post.call_args.kwargs["files"]["file"][0] == "cover.png"
+    response.json.return_value = {"images": []}
+    with patch("vtm_autopilot.ghost.requests.post", return_value=response):
+        with pytest.raises(ghost.GhostError):
+            ghost.upload_image({"name": "cover.png", "bytes": b"test", "mime": "image/png", "sha256": "x"})
