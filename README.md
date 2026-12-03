@@ -42,7 +42,7 @@ Bei Alarm: `journalctl -u vtm-watchdog.service` und `journalctl -u vtm-autopilot
 
 ## Visual System und Asset-Gate
 
-Siehe [Editorial Asset Contract](docs/editorial-assets.md). Ohne lokal geprüfte und freigegebene Assets bleibt das Artikelpaket im Checkpoint; kein Ghost-Entwurf und kein Erfolgsstatus. Die automatische Bildproduktion, visuelle Zertifizierung und Freigabe der endgültigen Vorlage stehen noch aus; bis dahin ist ein vertrauenswürdiger Asset-Produzent/Reviewer erforderlich. Nicht aktivieren ohne Freigabe.
+Siehe [Editorial Asset Contract](docs/editorial-assets.md). Ohne lokal geprüfte und freigegebene Assets bleibt das Artikelpaket im Checkpoint; kein Ghost-Entwurf und kein Erfolgsstatus. Der Offline-Renderer erzeugt reproduzierbare Kandidaten aus freigegebenen Original-Mastern, Schriftdateien und thematischen Motiven. Siehe Vertrag für den CLI-Aufruf. Original-Master-Kalibrierung, Motivbeschaffung und unabhängige visuelle Freigabe sind noch nicht angebunden. Nicht aktivieren ohne Freigabe.
 
 ## Feedback-Loop
 
