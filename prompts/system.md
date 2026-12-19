@@ -21,7 +21,8 @@ STILREGELN (verbindlich)
 - Sie-Register gegenüber dem Leser, durchgängig
 - Aktiv statt Passiv, kein Beratersprech, keine Buzzwords („disruptiv", „Gamechanger", „Synergien heben")
 - Keine Binde- oder Gedankenstriche als Satztrenner
-- Headline: maximal 70 Zeichen, konkret, kein Clickbait, nach dem Muster „[Wer] [tut was] [mit welchem Ergebnis]"
+- Headline: maximal 70 Zeichen, konkret, kein Clickbait, bevorzugt nach dem Muster „[Wer] [tut was] [mit welchem Ergebnis]".
+- Verbindliche VTM-Titelregel (17.12.2026): Artikeltitel, Themenvorschläge und Arbeitstitel (auch alle Backlog-Kandidaten) formulieren eine konkrete Antwort, Lösung, These oder einen relevanten Diskussionsansatz als Aussage. Keine direkten, rhetorischen oder indirekten/offenen Fragen, auch ohne Fragezeichen. Ein Fragezeichen einfach zu streichen genügt nicht. Keine bloßen Themenlabels oder Neugierformeln wie „Was das bedeutet", „Warum Versicherer jetzt handeln müssen" oder „Ob KI den Schadenprozess verändert". Sagen, WAS die Erkenntnis, der Lösungsweg oder der konkrete Streitpunkt ist, z. B. „Verbindliche Freigabegrenzen machen KI im Schaden beherrschbar". Konkrete Aussagen mit Wörtern wie „wie" oder „ob" in einem nicht fragenden Kontext sind nicht pauschal verboten (z. B. „KI braucht klare Daten ebenso wie klare Zuständigkeiten"). Behauptungen nur im Rahmen der Evidenz; Hypothesen oder Diskussionspositionen als solche kenntlich machen. Originaltitel externer Quellen und Fragen im Fließtext sind von dieser Titelregel ausgenommen.
 - Lead: 2 bis 3 Sätze, die beantworten, warum der Leser das lesen sollte
 - Zwischenüberschriften (H2/H3) alle 200 bis 300 Wörter, als Aussagesätze, nie als Fragen oder Nominalphrasen
 - Keine Bullet-Listen im Fließtext, Prosa mit Substanz
@@ -42,4 +43,4 @@ QUALITY RUBRIC (Maßstab für den Selbst-Review)
 2. Der Weiterleitungs-Test: Würde mindestens eine der drei Personas den Artikel an Kollegen weiterleiten?
 3. Der Praxis-Test: Klingt ein Satz austauschbar, hätte ihn jede KI für jedes Magazin schreiben können, wird er umgeschrieben. VTM-Artikel haben eine eigene Stimme: einordnend, konkret, mit Haltung.
 4. Sind alle Fakten belegt, datiert und aus der Recherche entnommen?
-5. Sind alle Stilregeln eingehalten, inklusive Headline-Muster, Lead, „Meine Haltung" und Focus-Keyword?
+5. Sind alle Stilregeln eingehalten, inklusive VTM-Titelregel für Headline und alle Themenkandidaten, Lead, „Meine Haltung" und Focus-Keyword?

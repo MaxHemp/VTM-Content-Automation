@@ -60,7 +60,7 @@ class TestFullRun:
         orchestrator_mocks["briefing"].assert_called_once()
         assert json.loads((tmp_path / "state.json").read_text())["last_success"]
         backlog_entries = json.loads((tmp_path / "backlog.json").read_text())
-        assert [e["thema"] for e in backlog_entries] == ["InsurTech-Funding"]
+        assert [e["thema"] for e in backlog_entries] == ["InsurTech-Funding setzt tragfähige Geschäftsmodelle voraus"]
 
     def test_rejected_triggers_exactly_one_revision(self, orchestrator_mocks):
         orchestrator_mocks["gate"].side_effect = [

@@ -32,7 +32,7 @@ VALID_PACKAGE_JSON = """{
   "sources": [{"titel": "Pressemitteilung", "url": "https://example.com/pm", "datum": "2026-07-11"}],
   "linkedin_post": "Migration ist kein Projekt. Migration ist Betriebsmodell.",
   "newsletter_absatz": "Die Allianz hat angekündigt, ihr Bestandssystem zu migrieren.",
-  "verworfene_kandidaten": [{"thema": "InsurTech-Funding", "begruendung": "Zu dünn.", "score": 7, "quelle_url": "https://example.com/f"}],
+  "verworfene_kandidaten": [{"thema": "InsurTech-Funding setzt tragfähige Geschäftsmodelle voraus", "begruendung": "Zu dünn.", "score": 7, "quelle_url": "https://example.com/f"}],
   "review_notizen": "Lead geschärft, Haltung konkretisiert."
 }"""
 

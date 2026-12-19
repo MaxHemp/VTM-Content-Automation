@@ -12,8 +12,11 @@ log = logging.getLogger(__name__)
 GATE_MAX_TOKENS = 1500
 
 
-def build_gate_input(title: str, excerpt: str, html: str) -> str:
-    return f"TITEL: {title}\n\nEXCERPT: {excerpt}\n\nARTIKEL (HTML):\n{html}"
+def build_gate_input(title: str, excerpt: str, html: str, candidates: list[dict] | None = None) -> str:
+    titles = [candidate["thema"] for candidate in (candidates or [])]
+    return (f"TITEL: {title}\n\nEXCERPT: {excerpt}\n\nARTIKEL (HTML):\n{html}"
+            f"\n\nTHEMENVORSCHLÄGE (JSON-Liste, nummeriert ab 1):\n"
+            f"{json.dumps(titles, ensure_ascii=False)}")
 
 
 class GateError(RuntimeError):
@@ -56,7 +59,7 @@ def parse_verdict(raw: str) -> dict:
     return {"verdict": verdict, "hinweise": [h.strip() for h in hints]}
 
 
-def review(title: str, excerpt: str, html: str) -> dict:
+def review(title: str, excerpt: str, html: str, candidates: list[dict] | None = None) -> dict:
     """Prüft den Artikel gegen prompts/gate.md. Rückgabe: {"verdict": ..., "hinweise": [...]}."""
     system_prompt = (config.PROMPTS_DIR / "gate.md").read_text(encoding="utf-8")
     client = anthropic.Anthropic(api_key=config.ANTHROPIC_API_KEY, timeout=float(config.API_TIMEOUT))
@@ -65,7 +68,7 @@ def review(title: str, excerpt: str, html: str) -> dict:
         model=config.GATE_MODEL,
         max_tokens=GATE_MAX_TOKENS,
         system=system_prompt,
-        messages=[{"role": "user", "content": build_gate_input(title, excerpt, html)}],
+        messages=[{"role": "user", "content": build_gate_input(title, excerpt, html, candidates)}],
     )
     if getattr(response, "stop_reason", None) != "end_turn":
         raise GateError("Gate response incomplete or refused")
