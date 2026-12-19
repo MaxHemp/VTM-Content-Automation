@@ -7,8 +7,8 @@ Erzeugt täglich autonom einen Fachartikel für das VersicherungsTech Magazin (G
 1. Letzte 30 Artikel aus Ghost laden (Dubletten-Check + interne Verlinkung)
 2. Themen-Backlog laden (`backlog.json`, verworfene Kandidaten der letzten 14 Tage)
 3. Ein agentischer Call an die Anthropic Messages API mit Web Search: breiter Scan → Priorisierung → Deep Dive → Artikel + Paket → Selbst-Review → JSON
-4. JSON extrahieren und validieren
-5. Chefredakteur-Gate (zweiter Call, frischer Kontext): APPROVED oder REJECTED mit max. 3 Hinweisen. Bei REJECTED genau eine Korrekturschleife, danach erneute Gate-Prüfung; nur gültiges APPROVED erlaubt einen Draft
+4. JSON extrahieren und validieren; verbindliche Titelregel vom 17.12.2026 für Artikel und alle Themenkandidaten (siehe [Titelprüfung](docs/title-policy-2026-12-17.md))
+5. Technische Titelprüfung vor dem Chefredakteur-Gate (zweiter Call, frischer Kontext einschließlich Kandidatentitel): APPROVED oder REJECTED mit max. 3 Hinweisen. Bei REJECTED genau eine Korrekturschleife, danach erneute Gate-Prüfung; nur gültiges APPROVED erlaubt einen Draft
 6. Asset-Gate: freigegebene Titelbild-/LinkedIn-/Newsletter-Assets prüfen und Ghost-Upload bestätigen; erst dann Ghost-Draft mit Feature Image anlegen
 7. Backlog aktualisieren
 8. Morgen-Briefing per Mail und/oder Webhook (LinkedIn-Post, Newsletter-Absatz, Quellen, Gate-Ergebnis, Edit-URL)

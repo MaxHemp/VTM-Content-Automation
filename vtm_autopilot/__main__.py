@@ -88,6 +88,19 @@ def tracked(journal, operation):
     return result
 
 
+def review_package(package: dict) -> dict:
+    """Hard title checks first, then the independent semantic editor gate."""
+    try:
+        parser.validate_titles(package)
+    except parser.TitleRuleError as exc:
+        # Use the existing single correction attempt; never pass violations to delivery.
+        log.warning("VTM-Titelregel verletzt: %s", exc)
+        return {"verdict": "REJECTED", "hinweise": exc.hints}
+    return editor_gate.review(
+        package["title"], package["excerpt"], package["html"], package["verworfene_kandidaten"]
+    )
+
+
 def generate_run(dry_run: bool = False, journal: dict | None = None) -> int:
     # 1. Kontext laden
     posts = ghost.get_recent_posts(limit=30)
@@ -99,20 +112,20 @@ def generate_run(dry_run: bool = False, journal: dict | None = None) -> int:
     system_prompt = generator.load_system_prompt()
     user_prompt = generator.build_user_prompt(posts, backlog.as_markdown(backlog_entries))
     response = generator.generate(user_prompt, system_prompt)
-    package = parser.parse_response(response.content)
+    package = parser.parse_response(response.content, check_title_rules=False)
     log.info("Artikel generiert: %s", package["title"])
 
     # 3. Chefredakteur-Gate + maximal eine Korrekturschleife
-    gate_result = editor_gate.review(package["title"], package["excerpt"], package["html"])
+    gate_result = review_package(package)
     revised = False
     if gate_result["verdict"] == "REJECTED":
         revision = generator.revise(
             user_prompt, response.content, gate_result["hinweise"], system_prompt
         )
-        package = parser.parse_response(revision.content)
+        package = parser.parse_response(revision.content, check_title_rules=False)
         revised = True
         log.info("Artikel revidiert: %s", package["title"])
-        gate_result = editor_gate.review(package["title"], package["excerpt"], package["html"])
+        gate_result = review_package(package)
 
     if gate_result.get("verdict") != "APPROVED" or gate_result.get("parse_error"):
         raise editor_gate.GateError("Artikel hat keine gültige redaktionelle Freigabe")

@@ -2,12 +2,13 @@
 
 import logging
 
-from . import assets, backlog, briefing, ghost, state, watchdog
+from . import assets, backlog, briefing, ghost, parser, state, watchdog
 
 log = logging.getLogger(__name__)
 
 
 def prepare(journal: dict, package: dict, gate_result: dict, revised: bool) -> None:
+    parser.validate_titles(package)
     channels = briefing.configured_channels()
     journal["pending"] = {
         "date": state._today_iso(),
@@ -33,6 +34,8 @@ def resume(journal: dict, *, delivery_only: bool = False) -> int:
                 "No confirmed Ghost draft. Reconcile Ghost and state manually; "
                 "no second POST will be attempted."
             )
+        # Old checkpoints cannot bypass the deterministic title rule before a new draft.
+        parser.validate_titles(package)
         checked = assets.validate(package)
         uploads = pending.setdefault("asset_uploads", {})
         roles = pending.setdefault("asset_roles", {})
